@@ -86,6 +86,13 @@ jobs:
           ACCION: ${{ inputs.accion || 'buscar' }}
           DETALLE: ${{ inputs.detalle && '--debug' || '' }}
         run: |
+          # Mientras no hayas guardado las claves (paso 3 del README), las revisiones programadas
+          # no hacen nada en vez de fallar cada 30 minutos y llenarte el correo de avisos.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && { [ -z "$EBAY_CLIENT_ID" ] || [ -z "$EBAY_CLIENT_SECRET" ] \
+              || [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; }; then
+            echo "::warning::Faltan Secrets (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, TELEGRAM_TOKEN o TELEGRAM_CHAT_ID). Sigue el paso 3 del README; hasta entonces no se busca nada."
+            exit 0
+          fi
           case "$ACCION" in
             simular)         python bot.py --una-vez --simular $DETALLE ;;
             prueba-telegram) python bot.py --prueba-telegram ;;

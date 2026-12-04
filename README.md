@@ -95,6 +95,10 @@ vuelve al enlace para el siguiente:
 | `TELEGRAM_TOKEN` | Token de @BotFather |
 | `TELEGRAM_CHAT_ID` | Tu chat_id |
 
+Mientras falte alguna, las revisiones automáticas no buscan nada: terminan con un aviso amarillo
+en vez de fallar cada 30 minutos. Así no te llenan el correo mientras esperas a que eBay active tus
+claves.
+
 ### Paso 4 · Probarlo
 
 Abre 👉 <https://github.com/sthh4b9cb2-dot/ebay-chollos-bot/actions/workflows/chollos.yml>
