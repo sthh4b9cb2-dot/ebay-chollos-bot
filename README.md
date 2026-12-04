@@ -33,7 +33,7 @@ un segundo si la reventa estimada es realista.
 3. [Cómo decide si algo es un chollo](#3-cómo-decide-si-algo-es-un-chollo)
 4. [Configuración (`config.json`)](#4-configuración-configjson)
 5. [Márgenes y comisiones según dónde revendas](#5-márgenes-y-comisiones-según-dónde-revendas)
-6. [Límites de GitHub Actions y cómo ir más rápido](#6-límites-de-github-actions-y-cómo-ir-más-rápido)
+6. [Repositorio público: qué se ve y límites](#6-repositorio-público-qué-se-ve-y-límites)
 7. [Opcional: en un ordenador, una Raspberry Pi o un VPS](#7-opcional-en-un-ordenador-una-raspberry-pi-o-un-vps)
 8. [Comandos, archivos y tests](#8-comandos-archivos-y-tests)
 9. [Avisos importantes](#9-avisos-importantes)
@@ -96,7 +96,7 @@ vuelve al enlace para el siguiente:
 | `TELEGRAM_CHAT_ID` | Tu chat_id |
 
 Mientras falte alguna, las revisiones automáticas no buscan nada: terminan con un aviso amarillo
-en vez de fallar cada 30 minutos. Así no te llenan el correo mientras esperas a que eBay active tus
+en vez de fallar cada 10 minutos. Así no te llenan el correo mientras esperas a que eBay active tus
 claves.
 
 ### Paso 4 · Probarlo
@@ -108,7 +108,9 @@ Abre 👉 <https://github.com/sthh4b9cb2-dot/ebay-chollos-bot/actions/workflows/
 2. Repite con la acción **`simular`**. Busca en eBay de verdad, pero **no envía nada a Telegram**.
    Cuando termine (círculo verde), entra en la ejecución: el **Summary** muestra una tabla por
    búsqueda (anuncios revisados, reventa estimada, mejor margen visto, motivos de descarte) y los
-   chollos que habría avisado. Es la forma de ajustar los filtros desde el móvil.
+   chollos que habría avisado. Es la forma de ajustar los filtros desde el móvil. Como el
+   repositorio es público, ese resumen lo puede ver cualquiera
+   ([sección 6](#6-repositorio-público-qué-se-ve-y-límites)).
    - Si además marcas **«Explicar en el registro…»**, el registro del paso *Ejecutar el bot* dice
      por qué se descartó cada anuncio.
 
@@ -118,7 +120,7 @@ credenciales…`.
 
 ### Paso 5 · Ya está
 
-A partir de ahora el bot revisa eBay **cada 30 minutos** él solo y te escribe por Telegram cuando
+A partir de ahora el bot revisa eBay **cada 10 minutos** él solo y te escribe por Telegram cuando
 encuentra algo. Si una ejecución falla (todas las búsquedas fallan o una alerta no llega), sale en
 rojo y GitHub suele avisarte por email. Puedes revisar esas notificaciones en
 <https://github.com/settings/notifications>, en el apartado *Actions*.
@@ -310,24 +312,36 @@ Sobre los márgenes mínimos:
 
 ---
 
-## 6. Límites de GitHub Actions y cómo ir más rápido
+## 6. Repositorio público: qué se ve y límites
 
-- **Cada 30 minutos.** En un repositorio privado, GitHub regala 2.000 minutos de Actions al mes, y
-  cada revisión gasta 1 minuto: cada 30 minutos son unos 1.500 al mes. Puedes consultar el consumo en
-  <https://github.com/settings/billing>.
-- **GitHub puede retrasar** las ejecuciones programadas varios minutos cuando está saturado. Un
-  chollo que dura menos de media hora se puede escapar.
-- **Para revisar cada 10 minutos**, hay dos opciones:
-  1. **Hacer el repositorio público**: los minutos son ilimitados y tus claves siguen ocultas en los
-     *Secrets*, pero cualquiera podrá ver tus búsquedas (`config.json`). Hazlo en *Settings → General
-     → Danger Zone → Change visibility* y cambia en `.github/workflows/chollos.yml` la línea del
-     `cron` por `- cron: "2-59/10 * * * *"`. GitHub desactiva las tareas programadas de los
-     repositorios públicos que pasan 60 días sin cambios; te avisa por email y se reactivan con un
-     clic.
-  2. **Ejecutarlo en un ordenador encendido**, como una Raspberry Pi o un VPS barato. Revisa cada 5
-     minutos sin límites ([sección 7](#7-opcional-en-un-ordenador-una-raspberry-pi-o-un-vps)).
-- **Llamadas a eBay**: la Browse API permite unas 5.000 al día. Cada 30 minutos con 9 búsquedas son
-  unas 430, así que vas sobrado.
+El repositorio es **público** para que GitHub Actions sea ilimitado y pueda revisar cada 10 minutos.
+
+**Qué puede ver cualquiera:**
+
+- El código y `config.json`, es decir, qué productos vigilas y con qué márgenes.
+- Los registros y resúmenes de cada ejecución (pestaña *Actions*). Por eso, en las revisiones
+  automáticas el bot **no escribe títulos ni enlaces de los chollos**: solo cuántos ha encontrado y
+  con qué margen. El detalle te llega únicamente por Telegram.
+  - Las ejecuciones de **`simular`** sí muestran los chollos con su enlace, porque sirven para
+    ajustar filtros. Tenlo en cuenta: también son públicas.
+
+**Qué no puede ver nadie:** tus claves. Los *Secrets* están cifrados y GitHub los tapa con `***` si
+apareciesen en un registro.
+
+**Límites:**
+
+- **GitHub puede retrasar** las ejecuciones programadas varios minutos cuando está saturado. Lo mínimo
+  que admite es cada 5 minutos, pero a esa frecuencia se salta muchas; cada 10 es más fiable.
+- **Cada 60 días sin cambios**, GitHub desactiva las tareas programadas de los repositorios públicos.
+  Te avisa por email antes y se reactivan con un clic (*Actions → Chollos eBay → Enable workflow*).
+  Cualquier cambio en `config.json` también reinicia la cuenta.
+- **GitHub Actions está pensado para proyectos de software.** Mucha gente lo usa para bots como este,
+  pero GitHub podría limitarlo. Si pasara, la alternativa es la [sección 7](#7-opcional-en-un-ordenador-una-raspberry-pi-o-un-vps).
+- **Llamadas a eBay**: la Browse API permite unas 5.000 al día. Cada 10 minutos con 9 búsquedas son
+  unas 1.350, así que vas sobrado. Si añades muchas búsquedas, revisa esa cuenta.
+- **Para volver a hacerlo privado**: *Settings → General → Danger Zone → Change visibility*, y cambia
+  en `.github/workflows/chollos.yml` la línea del `cron` por `- cron: "7,37 * * * *"` (cada 30
+  minutos). Así no gastas más de los 2.000 minutos gratis al mes de los repositorios privados.
 
 ---
 

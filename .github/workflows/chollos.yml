@@ -2,12 +2,11 @@ name: Chollos eBay
 
 on:
   schedule:
-    # Cada 30 minutos, en los minutos :07 y :37 (fuera de las horas en punto, cuando GitHub va
-    # más saturado y retrasa o se salta ejecuciones). Cada ejecución gasta ~1 minuto de Actions:
-    # unos 1.500 al mes, dentro de los 2.000 gratis de un repositorio PRIVADO.
-    # Si haces el repositorio PÚBLICO (minutos ilimitados; tus claves siguen ocultas en Secrets),
-    # puedes revisar cada 10 minutos cambiando la línea por:  - cron: "2-59/10 * * * *"
-    - cron: "7,37 * * * *"
+    # Cada 10 minutos, en los minutos :02, :12, :22... (fuera de las horas en punto, cuando GitHub
+    # va más saturado y retrasa o se salta ejecuciones). El repositorio es PÚBLICO, así que los
+    # minutos de Actions son ilimitados. Si algún día lo vuelves PRIVADO (2.000 minutos gratis al
+    # mes, ~1 por ejecución), cambia la línea por:  - cron: "7,37 * * * *"   (cada 30 minutos)
+    - cron: "2-59/10 * * * *"
   workflow_dispatch:
     inputs:
       accion:
@@ -52,7 +51,7 @@ jobs:
       - name: Tests
         run: python -m unittest discover -s tests
 
-  # Cada 30 minutos, o al lanzarlo a mano desde la pestaña Actions.
+  # Cada 10 minutos, o al lanzarlo a mano desde la pestaña Actions.
   buscar:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
@@ -87,7 +86,7 @@ jobs:
           DETALLE: ${{ inputs.detalle && '--debug' || '' }}
         run: |
           # Mientras no hayas guardado las claves (paso 3 del README), las revisiones programadas
-          # no hacen nada en vez de fallar cada 30 minutos y llenarte el correo de avisos.
+          # no hacen nada en vez de fallar cada 10 minutos y llenarte el correo de avisos.
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] && { [ -z "$EBAY_CLIENT_ID" ] || [ -z "$EBAY_CLIENT_SECRET" ] \
               || [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; }; then
             echo "::warning::Faltan Secrets (EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, TELEGRAM_TOKEN o TELEGRAM_CHAT_ID). Sigue el paso 3 del README; hasta entonces no se busca nada."

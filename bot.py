@@ -1151,7 +1151,7 @@ class Bot:
     def __init__(self, busquedas: list[Busqueda], ebay: Ebay, general: dict[str, Any],
                  vistos: Vistos, cache: CacheReventa, telegram: Telegram | None = None,
                  simular: bool = False, salida: Callable[[str], None] = print,
-                 resumen_md: Path | None = None):
+                 resumen_md: Path | None = None, discreto: bool = False):
         self.busquedas = busquedas
         self.ebay = ebay
         self.general = general
@@ -1161,6 +1161,9 @@ class Bot:
         self.simular = simular
         self.salida = salida
         self.resumen_md = resumen_md        # $GITHUB_STEP_SUMMARY en GitHub Actions
+        # En GitHub Actions los registros de un repositorio público los puede ver cualquiera:
+        # en modo discreto no se escriben títulos ni enlaces de los chollos (llegan solo por Telegram).
+        self.discreto = discreto
         self.informe: list[dict[str, Any]] = []
         self.busquedas_fallidas = 0
         self.envios_fallidos = 0
@@ -1215,7 +1218,8 @@ class Bot:
         if self.resumen_md is not None:
             try:
                 with open(self.resumen_md, "a", encoding="utf-8") as f:
-                    f.write(informe_markdown(self.informe, enviadas, self.simular, len(candidatas) - limite))
+                    f.write(informe_markdown(self.informe, enviadas, self.simular, len(candidatas) - limite,
+                                             discreto=self.discreto))
             except OSError as e:
                 log.warning("No pude escribir el resumen en %s: %s", self.resumen_md, e)
         return enviadas
@@ -1231,8 +1235,12 @@ class Bot:
             ok = self.telegram is not None and self.telegram.enviar_alerta(
                 texto, alerta.anuncio.imagen, botones_alerta(alerta))
             if ok:
-                log.info("Alerta enviada: «%s» %s (margen %s)", alerta.busqueda.nombre,
-                         alerta.anuncio.titulo, formatear_eur(alerta.margen, signo=True))
+                if self.discreto:
+                    log.info("Alerta enviada por Telegram: «%s» (margen %s)", alerta.busqueda.nombre,
+                             formatear_eur(alerta.margen, signo=True))
+                else:
+                    log.info("Alerta enviada: «%s» %s (margen %s)", alerta.busqueda.nombre,
+                             alerta.anuncio.titulo, formatear_eur(alerta.margen, signo=True))
             else:
                 self.envios_fallidos += 1
         if ok:
@@ -1343,11 +1351,19 @@ def _md(texto: Any) -> str:
 
 
 def informe_markdown(informe: list[dict[str, Any]], alertas: list[Alerta], simular: bool,
-                     pendientes: int = 0) -> str:
+                     pendientes: int = 0, discreto: bool = False) -> str:
     """Resumen de un ciclo en Markdown (GitHub lo muestra en la página de cada ejecución)."""
     titulo = "🧪 Simulación (no se envía nada a Telegram)" if simular else "🔎 Revisión de chollos"
     lineas = [f"## {titulo} · {time.strftime('%d/%m/%Y %H:%M')}", ""]
-    if alertas:
+    if alertas and discreto:
+        lineas.append(f"### 🔥 {_plural(len(alertas), 'chollo')} {'enviado' if len(alertas) == 1 else 'enviados'} a Telegram")
+        lineas.append("")
+        lineas.append("Los detalles solo van a Telegram: los registros de un repositorio público son visibles.")
+        lineas.append("")
+        for a in alertas:
+            lineas.append(f"- {_md(a.busqueda.nombre)} · margen **{formatear_eur(a.margen, signo=True)} "
+                          f"({formatear_pct(a.margen_pct, signo=True)})**")
+    elif alertas:
         lineas.append(f"### 🔥 {_plural(len(alertas), 'chollo')}")
         lineas.append("")
         for a in alertas:
@@ -1477,7 +1493,8 @@ def main(argv: list[str] | None = None) -> int:
     cache = CacheReventa(_ruta(base, general["archivo_cache"]), general["cache_reventa_horas"])
     resumen = os.environ.get("GITHUB_STEP_SUMMARY")
     bot = Bot(busquedas, ebay, general, vistos, cache, telegram, simular=args.simular,
-              resumen_md=Path(resumen) if resumen else None)
+              resumen_md=Path(resumen) if resumen else None,
+              discreto=os.environ.get("GITHUB_ACTIONS") == "true" and not args.simular)
 
     signal.signal(signal.SIGTERM, _al_recibir_sigterm)
     intervalo = float(general["intervalo_minutos"])

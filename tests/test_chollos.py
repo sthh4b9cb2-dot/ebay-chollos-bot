@@ -434,6 +434,39 @@ class TestCiclo(unittest.TestCase):
         self.assertIn("| Rota | ❌ |", md)
         self.assertEqual(b.busquedas_fallidas, 1)
 
+    def test_en_github_las_revisiones_no_publican_los_chollos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "resumen.md"
+            b, _ = crear_bot(telegram=FakeTelegram(), resumen_md=ruta)
+            b.discreto = True
+            with self.assertLogs("chollos", "INFO") as logs:
+                self.assertEqual(len(b.ciclo()), 1)
+            md = ruta.read_text(encoding="utf-8")
+        todo = md + "\n".join(logs.output)
+        self.assertIn("### 🔥 1 chollo enviado a Telegram", md)
+        self.assertIn("margen **+71,06 € (+23 %)**", md)
+        self.assertNotIn("PlayStation 5 Slim con lector", todo)   # ni el título...
+        self.assertNotIn("ebay.es/itm/", todo)                    # ...ni el enlace
+
+    def test_discreto_solo_en_github_y_sin_simular(self):
+        cfg = config_base()
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "config.json"
+            ruta.write_text(json.dumps(cfg), encoding="utf-8")
+            creados = []
+            original = bot.Bot.__init__
+
+            def init(this, *a, **k):
+                creados.append(k.get("discreto"))
+                original(this, *a, **k)
+            for entorno, extra in (({"GITHUB_ACTIONS": "true"}, []), ({"GITHUB_ACTIONS": "true"}, ["--simular"]),
+                                   ({"GITHUB_ACTIONS": ""}, [])):
+                with mock.patch.object(bot.Bot, "__init__", init), mock.patch.object(bot.Bot, "ciclo"), \
+                        mock.patch.object(bot.Ebay, "token"), mock.patch.dict(os.environ, entorno), \
+                        sin_secretos_en_el_entorno(), self.assertLogs("chollos", "INFO"):
+                    bot.main(["--config", str(ruta), "--una-vez"] + extra)
+        self.assertEqual(creados, [True, False, False])
+
     def test_vistos_se_guarda_aunque_no_haya_alertas(self):
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / "vistos.json"
