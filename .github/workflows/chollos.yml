@@ -1,0 +1,102 @@
+name: Chollos eBay
+
+on:
+  schedule:
+    # Cada 30 minutos, en los minutos :07 y :37 (fuera de las horas en punto, cuando GitHub va
+    # más saturado y retrasa o se salta ejecuciones). Cada ejecución gasta ~1 minuto de Actions:
+    # unos 1.500 al mes, dentro de los 2.000 gratis de un repositorio PRIVADO.
+    # Si haces el repositorio PÚBLICO (minutos ilimitados; tus claves siguen ocultas en Secrets),
+    # puedes revisar cada 10 minutos cambiando la línea por:  - cron: "2-59/10 * * * *"
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "Qué hacer"
+        type: choice
+        options:
+          - buscar
+          - simular
+          - prueba-telegram
+        default: buscar
+      detalle:
+        description: "Explicar en el registro por qué se descarta cada anuncio"
+        type: boolean
+        default: false
+  push:
+    paths:
+      - config.json
+      - bot.py
+      - tests/**
+      - .github/workflows/chollos.yml
+
+concurrency:
+  group: chollos-ebay
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Al guardar cambios (por ejemplo, editando config.json desde el móvil): comprueba que todo está bien.
+  comprobar:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comprobar config.json
+        run: python bot.py --comprobar
+      - name: Tests
+        run: python -m unittest discover -s tests
+
+  # Cada 30 minutos, o al lanzarlo a mano desde la pestaña Actions.
+  buscar:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Madrid
+      PYTHONUNBUFFERED: "1"
+      EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+      EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # vistos.json (anuncios ya avisados) y cache_reventa.json (precios estimados) se guardan
+      # entre ejecuciones en la caché de Actions, para no repetir avisos ni gastar llamadas.
+      - name: Recuperar estado
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            vistos.json
+            cache_reventa.json
+          key: chollos-estado-${{ github.run_id }}
+          restore-keys: chollos-estado-
+
+      - name: Ejecutar el bot
+        env:
+          ACCION: ${{ inputs.accion || 'buscar' }}
+          DETALLE: ${{ inputs.detalle && '--debug' || '' }}
+        run: |
+          case "$ACCION" in
+            simular)         python bot.py --una-vez --simular $DETALLE ;;
+            prueba-telegram) python bot.py --prueba-telegram ;;
+            *)               python bot.py --una-vez $DETALLE ;;
+          esac
+
+      - name: Guardar estado
+        if: always() && (inputs.accion || 'buscar') != 'prueba-telegram'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            vistos.json
+            cache_reventa.json
+          key: chollos-estado-${{ github.run_id }}-${{ github.run_attempt }}

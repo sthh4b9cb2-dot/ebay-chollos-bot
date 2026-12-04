@@ -1,0 +1,8 @@
+# Tus claves y el estado del bot: nunca al repositorio
+secretos.env
+.env
+vistos.json
+cache_reventa.json
+*.tmp
+__pycache__/
+*.pyc
